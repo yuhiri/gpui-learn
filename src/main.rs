@@ -1,60 +1,61 @@
+use gpui::prelude::*;
 use gpui::{
-    App, AppContext, Application, Bounds, Context, IntoElement, ParentElement, Render,
-    SharedString, Styled, Window, WindowBounds, WindowOptions, div, px, rgb, size,
+    App, Application, Bounds, Context, IntoElement, ParentElement, Render, Styled, Window,
+    WindowBounds, WindowOptions, div, px, rgb, size,
 };
 
-// HelloWorld 是视图：它保存状态，并实现 Render 决定每帧画什么
-struct HelloWorld {
-    text: SharedString,
+// Counter 是视图：它保存一个计数，并实现 Render 决定每帧画什么。
+struct Counter {
+    count: i32,
 }
 
-// 视图就是实现了 Render 的 Entity。GPUI 每帧调用 render，render 返回一棵元素树。
-impl Render for HelloWorld {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        // div() 用链式方法设置样式，写法类似 Tailwind
+impl Render for Counter {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
-            .gap_3()
-            .bg(rgb(0x505050))
-            .size(px(500.0))
+            .gap_4()
+            .bg(rgb(0x1e1e1e))
+            .size_full()
             .justify_center()
             .items_center()
-            .shadow_lg()
-            .border_1()
-            .border_color(rgb(0x0000ff))
-            .text_xl()
             .text_color(rgb(0xffffff))
-            .child(format!("Hello, {}!", &self.text))
+            // 显示当前计数
+            .child(div().text_2xl().child(format!("count = {}", self.count)))
+            // 按钮：点击后计数加一
             .child(
                 div()
-                    .flex()
-                    .gap_2()
-                    .child(div().size_8().bg(gpui::red()))
-                    .child(div().size_8().bg(gpui::green()))
-                    .child(div().size_8().bg(gpui::blue()))
-                    .child(div().size_8().bg(gpui::yellow()))
-                    .child(div().size_8().bg(gpui::black()))
-                    .child(div().size_8().bg(gpui::white())),
+                    .id("increment")
+                    .px_4()
+                    .py_2()
+                    .bg(rgb(0x3b82f6))
+                    .rounded_md()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(0x2563eb)))
+                    .child("+1")
+                    // cx.listener 把回调绑定到当前视图，回调第一个参数是 &mut self
+                    .on_click(cx.listener(|this, _event, _window, cx| {
+                        this.count += 1;
+                        // 不调用 notify，改了状态界面也不会刷新
+                        cx.notify();
+                    })),
             )
     }
 }
 
 fn main() {
-    // app 的入口
+    // Application 是整个 app 的入口。
     Application::new().run(|cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(500.0), px(500.0)), cx);
-        // 开一个窗口，闭包里返回这个窗口的根视图
+        // open_window 开一个窗口，闭包返回这个窗口的根视图。
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
             |_, cx| {
-                // 把 HelloWorld 交给 GPUI 托管，返回 Entity<HelloWorld>
-                cx.new(|_| HelloWorld {
-                    text: "World! Yuhiri".into(),
-                })
+                // cx.new 把 Counter 交给 GPUI 托管，返回 Entity<Counter>。
+                cx.new(|_cx| Counter { count: 0 })
             },
         )
         .unwrap();
