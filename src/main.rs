@@ -11,6 +11,28 @@ struct Counter {
 
 impl Render for Counter {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 外层：纵向排列「计数」和「按钮网格」
+        let mut buttons = div().grid().grid_cols(3).gap_2();
+
+        for i in 1..10 {
+            let a = i;
+            buttons = buttons.child(
+                div()
+                    .id(("increment", i as usize))
+                    .px_4()
+                    .py_2()
+                    .bg(rgb(0x3b82f6))
+                    .rounded_md()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(0x2563eb)))
+                    .child(format!("+{i}"))
+                    .on_click(cx.listener(move |this, _event, _window, cx| {
+                        this.count += a;
+                        cx.notify();
+                    })),
+            );
+        }
+
         div()
             .flex()
             .flex_col()
@@ -20,26 +42,8 @@ impl Render for Counter {
             .justify_center()
             .items_center()
             .text_color(rgb(0xffffff))
-            // 显示当前计数
             .child(div().text_2xl().child(format!("count = {}", self.count)))
-            // 按钮：点击后计数加一
-            .child(
-                div()
-                    .id("increment")
-                    .px_4()
-                    .py_2()
-                    .bg(rgb(0x3b82f6))
-                    .rounded_md()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(0x2563eb)))
-                    .child("+1")
-                    // cx.listener 把回调绑定到当前视图，回调第一个参数是 &mut self
-                    .on_click(cx.listener(|this, _event, _window, cx| {
-                        this.count += 1;
-                        // 不调用 notify，改了状态界面也不会刷新
-                        cx.notify();
-                    })),
-            )
+            .child(buttons)
     }
 }
 
