@@ -53,7 +53,7 @@ fn main() {
             |_, cx| {
                 // 把 HelloWorld 交给 GPUI 托管，返回 Entity<HelloWorld>
                 cx.new(|_| HelloWorld {
-                    text: "World".into(),
+                    text: "World! Yuhiri".into(),
                 })
             },
         )

@@ -4,5 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# gpui = "0.2.2"
-gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+gpui = "0.2.2"
+# runtime_shaders 运行时编译着色器，免安装 Xcode
+# gpui = { version = "0.2.2", features = ["runtime_shaders"] }
