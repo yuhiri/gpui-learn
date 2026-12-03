@@ -22,8 +22,8 @@
 |---|---|---|---|
 | 0 | 环境准备 | 装 Xcode、Metal 工具链、`gpui` 依赖，跑通最小窗口 | 已完成 |
 | 1 | 最小窗口 | `Application` + `Render` + `div()` 链式样式 | 已完成 |
-| 2 | 状态与事件 | `Entity` / `Context` / `cx.listener` / `cx.notify`，点击按钮改计数 | 进行中 |
-| 3 | 组件拆分 | 把子视图抽成独立 `Entity`，父子视图间传状态 | 未开始 |
+| 2 | 状态与事件 | `Entity` / `Context` / `cx.listener` / `cx.notify`，点击按钮改计数 | 已完成 |
+| 3 | 组件拆分 | 把子视图抽成独立 `Entity`，父子视图间传状态 | 进行中 |
 | 4 | 布局与样式 | flex 布局、间距、颜色、边框、阴影 | 未开始 |
 | 5 | Action 与键盘 | 定义 `Action`、绑定快捷键、`on_action` 分发 | 未开始 |
 | 6 | 异步任务 | `cx.spawn` / `Task`，后台任务完成后更新 UI | 未开始 |
