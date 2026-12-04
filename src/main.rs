@@ -1,10 +1,9 @@
 use gpui::prelude::*;
 use gpui::{
-    App, Application, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
-    WindowBounds, WindowOptions, div, px, rgb, size,
+    App, Application, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
+    RenderOnce, Styled, Window, WindowBounds, WindowOptions, div, px, rgb, size,
 };
 
-// 父视图：保存计数，并持有一个子视图的句柄。
 struct Counter {
     count: i32,
     buttons: Entity<ButtonGrid>,
@@ -12,9 +11,7 @@ struct Counter {
 
 impl Counter {
     fn new(cx: &mut Context<Self>) -> Self {
-        // cx.entity() 拿到自己的句柄，交给子视图
         let counter = cx.entity();
-        // cx.new 创建子视图，返回 Entity<ButtonGrid>
         let buttons = cx.new(|cx| ButtonGrid::new(counter, cx));
         Self { count: 0, buttons }
     }
@@ -22,22 +19,43 @@ impl Counter {
 
 impl Render for Counter {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        // 外层：铺满窗口，居中放卡片
         div()
             .flex()
-            .flex_col()
-            .gap_4()
-            .bg(rgb(0x1e1e1e))
             .size_full()
             .justify_center()
             .items_center()
-            .text_color(rgb(0xffffff))
-            .child(div().text_2xl().child(format!("count = {}", self.count)))
-            // Entity 实现了 IntoElement，可以直接当子元素；clone 只是复制句柄
-            .child(self.buttons.clone())
+            .bg(rgb(0x0f172a))
+            // 卡片：固定宽度、内边距、圆角、阴影、边框
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_6()
+                    .w(px(360.0))
+                    .p_8()
+                    .bg(rgb(0x1e293b))
+                    .rounded_lg()
+                    .shadow_lg()
+                    .border_1()
+                    .border_color(rgb(0x334155))
+                    // 标题
+                    .child(div().text_sm().text_color(rgb(0x94a3b8)).child("COUNTER"))
+                    // 计数：大号、加粗、居中
+                    .child(
+                        div()
+                            .text_3xl()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(0xf8fafc))
+                            .text_center()
+                            .child(format!("{}", self.count)),
+                    )
+                    // 按钮网格
+                    .child(self.buttons.clone()),
+            )
     }
 }
 
-// 子视图：只负责画按钮，通过 Entity<Counter> 改父的状态。
 struct ButtonGrid {
     counter: Entity<Counter>,
 }
@@ -48,7 +66,6 @@ impl ButtonGrid {
     }
 }
 
-// 无状态组件：持有数据，不持有借用
 #[derive(IntoElement)]
 struct ButtonAdd {
     increase: i32,
@@ -61,11 +78,15 @@ impl RenderOnce for ButtonAdd {
         let counter = self.counter;
         div()
             .id(("increment", increase as usize))
-            .px_4()
-            .py_2()
+            .flex()
+            .justify_center()
+            .items_center()
+            .py_3()
             .bg(rgb(0x3b82f6))
             .rounded_md()
             .cursor_pointer()
+            .text_color(rgb(0xffffff))
+            .font_weight(FontWeight::MEDIUM)
             .hover(|s| s.bg(rgb(0x2563eb)))
             .child(format!("+{increase}"))
             .on_click(move |_event, _window, cx| {
