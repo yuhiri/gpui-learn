@@ -48,32 +48,44 @@ impl ButtonGrid {
     }
 }
 
+// 无状态组件：持有数据，不持有借用
+#[derive(IntoElement)]
+struct ButtonAdd {
+    increase: i32,
+    counter: Entity<Counter>,
+}
+
+impl RenderOnce for ButtonAdd {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let increase = self.increase;
+        let counter = self.counter;
+        div()
+            .id(("increment", increase as usize))
+            .px_4()
+            .py_2()
+            .bg(rgb(0x3b82f6))
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(0x2563eb)))
+            .child(format!("+{increase}"))
+            .on_click(move |_event, _window, cx| {
+                counter.update(cx, |counter, cx| {
+                    counter.count += increase;
+                    cx.notify();
+                });
+            })
+    }
+}
+
 impl Render for ButtonGrid {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let mut grid = div().grid().grid_cols(3).gap_2();
 
         for i in 1..10 {
-            // 每个按钮的闭包都要一份句柄，所以先 clone
-            let counter = self.counter.clone();
-            grid = grid.child(
-                div()
-                    .id(("increment", i as usize))
-                    .px_4()
-                    .py_2()
-                    .bg(rgb(0x3b82f6))
-                    .rounded_md()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(0x2563eb)))
-                    .child(format!("+{i}"))
-                    .on_click(cx.listener(move |_this, _event, _window, cx| {
-                        // 通过句柄修改父视图的状态
-                        counter.update(cx, |counter, cx| {
-                            counter.count += i;
-                            // notify 通知的是 Counter 的观察者，父视图会重画
-                            cx.notify();
-                        });
-                    })),
-            );
+            grid = grid.child(ButtonAdd {
+                increase: i,
+                counter: self.counter.clone(),
+            });
         }
 
         grid
