@@ -1,17 +1,21 @@
+use std::time::Duration;
+
 use gpui::prelude::*;
 use gpui::{
     App, Application, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement,
-    KeyBinding, ParentElement, Render, RenderOnce, Styled, Window, WindowBounds, WindowOptions,
-    actions, div, px, rgb, size,
+    KeyBinding, ParentElement, Render, RenderOnce, Styled, Task, Window, WindowBounds,
+    WindowOptions, actions, div, px, rgb, size,
 };
 
-// 定义两个 Action：加一、减一
 actions!(counter, [Increment, Decrement]);
 
 struct Counter {
     count: i32,
+    loading: bool,
     buttons: Entity<ButtonGrid>,
     focus_handle: FocusHandle,
+    // 持有任务句柄，否则任务会被取消
+    _load_task: Option<Task<()>>,
 }
 
 impl Counter {
@@ -20,14 +24,36 @@ impl Counter {
         let buttons = cx.new(|cx| ButtonGrid::new(counter, cx));
         Self {
             count: 0,
+            loading: false,
             buttons,
-            // 创建一个焦点句柄，键盘事件靠它路由
             focus_handle: cx.focus_handle(),
+            _load_task: None,
         }
+    }
+
+    // 模拟一次耗时 2 秒的加载，完成后 count += 10
+    fn start_load(&mut self, cx: &mut Context<Self>) {
+        if self.loading {
+            return;
+        }
+        self.loading = true;
+        cx.notify();
+
+        // cx.spawn 返回 Task，闭包拿到 WeakEntity<Counter> 和 AsyncApp
+        self._load_task = Some(cx.spawn(async move |weak_self, cx| {
+            // 后台等待 2 秒
+            cx.background_executor().timer(Duration::from_secs(2)).await;
+
+            // 回到视图更新状态；视图可能已被释放，所以 update 返回 Result
+            let _ = weak_self.update(cx, |this, cx| {
+                this.count += 10;
+                this.loading = false;
+                cx.notify();
+            });
+        }));
     }
 }
 
-// 实现 Focusable，让 GPUI 知道这个视图的焦点句柄
 impl Focusable for Counter {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
         self.focus_handle.clone()
@@ -42,9 +68,7 @@ impl Render for Counter {
             .justify_center()
             .items_center()
             .bg(rgb(0x0f172a))
-            // track_focus 让这个元素参与焦点系统
             .track_focus(&self.focus_handle)
-            // on_action 监听 Increment，被触发时执行回调
             .on_action(cx.listener(|this, _: &Increment, _window, cx| {
                 this.count += 1;
                 cx.notify();
@@ -74,13 +98,40 @@ impl Render for Counter {
                             .text_center()
                             .child(format!("{}", self.count)),
                     )
-                    // 提示快捷键
                     .child(
                         div()
                             .text_xs()
                             .text_color(rgb(0x64748b))
                             .text_center()
                             .child("⌘= 加一    ⌘- 减一"),
+                    )
+                    // 异步加载按钮
+                    .child(
+                        div()
+                            .id("load")
+                            .flex()
+                            .justify_center()
+                            .items_center()
+                            .py_3()
+                            .rounded_md()
+                            .cursor_pointer()
+                            .text_color(rgb(0xffffff))
+                            .font_weight(FontWeight::MEDIUM)
+                            // 加载中变灰、不可点
+                            .bg(if self.loading {
+                                rgb(0x475569)
+                            } else {
+                                rgb(0x10b981)
+                            })
+                            .hover(|s| s.bg(rgb(0x059669)))
+                            .child(if self.loading {
+                                "加载中…".to_string()
+                            } else {
+                                "加载 +10".to_string()
+                            })
+                            .on_click(cx.listener(|this, _event, _window, cx| {
+                                this.start_load(cx);
+                            })),
                     )
                     .child(self.buttons.clone()),
             )
@@ -146,7 +197,6 @@ impl Render for ButtonGrid {
 
 fn main() {
     Application::new().run(|cx: &mut App| {
-        // 注册快捷键：cmd-= 触发 Increment，cmd-- 触发 Decrement
         cx.bind_keys([
             KeyBinding::new("cmd-=", Increment, None),
             KeyBinding::new("cmd--", Decrement, None),
@@ -160,7 +210,6 @@ fn main() {
             },
             |window, cx| {
                 let counter = cx.new(|cx| Counter::new(cx));
-                // 打开窗口后把焦点给 Counter，否则键盘事件收不到
                 let handle = counter.read(cx).focus_handle.clone();
                 window.focus(&handle);
                 counter
