@@ -1,11 +1,11 @@
 use std::time::Duration;
 
+use gpui::prelude::*;
 use gpui::{
     App, Application, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement,
     KeyBinding, ParentElement, Render, RenderOnce, Styled, Task, Window, WindowBounds,
     WindowOptions, actions, div, px, rgb, size,
 };
-use gpui::{prelude::*, rgba};
 
 actions!(counter, [Increment, Decrement]);
 
@@ -119,7 +119,7 @@ impl Render for Counter {
                             .font_weight(FontWeight::MEDIUM)
                             // 加载中变灰、不可点
                             .bg(if self.loading {
-                                rgba(0x566a86e8)
+                                rgb(0x475569)
                             } else {
                                 rgb(0x10b981)
                             })
