@@ -4,9 +4,9 @@ use gpui::prelude::*;
 use gpui::{
     App, Application, Bounds, Context, DispatchPhase, Element, ElementId, Entity, FocusHandle,
     Focusable, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
-    IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Render,
-    RenderOnce, Style, Styled, Task, WeakEntity, Window, WindowBounds, WindowOptions, actions, div,
-    fill, px, relative, rgb, size, solid_background,
+    IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Render, RenderOnce, Style, Styled, Task, WeakEntity, Window,
+    WindowBounds, WindowOptions, actions, div, fill, px, relative, rgb, size, solid_background,
 };
 
 actions!(counter, [Increment, Decrement]);
@@ -93,33 +93,52 @@ impl Element for CountBar {
             };
             window.paint_quad(fill(filled_bounds, solid_background(rgb(0x60a5fa))));
         }
-        let hitbox = state.hitbox.clone();
-        let counter = self.counter.clone();
 
+        let hitbox_id = state.hitbox.id;
+        let counter = self.counter.clone();
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            let width = hitbox.bounds.size.width;
-            if phase != DispatchPhase::Bubble
-                || event.button != MouseButton::Left
-                || !hitbox.is_hovered(window)
-                || width <= Pixels::ZERO
-            {
+            if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
                 return;
             }
 
-            let offset = event.position.x - hitbox.bounds.origin.x;
-            let fraction = (offset / width).clamp(0.0, 1.0);
-            let count = (fraction * COUNT_BAR_MAX as f32).round() as i32;
+            let started_on_bar = hitbox_id.is_hovered(window);
+            let _ = counter.update(cx, |counter, cx| {
+                counter.dragging_bar = started_on_bar;
+                if started_on_bar {
+                    counter.set_count_from_bar(bounds, event.position.x, cx);
+                }
+            });
+        });
+
+        let counter = self.counter.clone();
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _window, cx| {
+            if phase != DispatchPhase::Bubble || !event.dragging() {
+                return;
+            }
 
             let _ = counter.update(cx, |counter, cx| {
-                counter.count = count;
-                cx.notify();
+                if counter.dragging_bar {
+                    counter.set_count_from_bar(bounds, event.position.x, cx);
+                }
             });
+        });
+
+        // 在捕获阶段结束拖动，以免别的元素先拦下松手事件。
+        let counter = self.counter.clone();
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, _window, cx| {
+            if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                let _ = counter.update(cx, |counter, _cx| {
+                    counter.dragging_bar = false;
+                });
+            }
         });
     }
 }
 
 struct Counter {
     count: i32,
+    // 计数条会随重绘重新创建，拖动状态需要跨帧保留。
+    dragging_bar: bool,
     loading: bool,
     buttons: Entity<ButtonGrid>,
     focus_handle: FocusHandle,
@@ -133,10 +152,26 @@ impl Counter {
         let buttons = cx.new(|cx| ButtonGrid::new(counter, cx));
         Self {
             count: 0,
+            dragging_bar: false,
             loading: false,
             buttons,
             focus_handle: cx.focus_handle(),
             _load_task: None,
+        }
+    }
+
+    fn set_count_from_bar(&mut self, bounds: Bounds<Pixels>, x: Pixels, cx: &mut Context<Self>) {
+        let width = bounds.size.width;
+        if width <= Pixels::ZERO {
+            return;
+        }
+
+        // 鼠标拖过左右边缘时，计数停在最近的一端。
+        let fraction = ((x - bounds.origin.x) / width).clamp(0.0, 1.0);
+        let count = (fraction * COUNT_BAR_MAX as f32).round() as i32;
+        if self.count != count {
+            self.count = count;
+            cx.notify();
         }
     }
 

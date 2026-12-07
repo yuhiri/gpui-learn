@@ -26,8 +26,8 @@
 | 3 | 组件拆分 | 把子视图抽成独立 `Entity`，父子视图间传状态 | 已完成 |
 | 4 | 布局与样式 | flex 布局、间距、颜色、边框、阴影 | 已完成 |
 | 5 | Action 与键盘 | 定义 `Action`、绑定快捷键、`on_action` 分发 | 已完成 |
-| 6 | 异步任务 | `cx.spawn` / `Task`，后台任务完成后更新 UI | 进行中 |
-| 7 | 自定义 Element | 实现 `Element` trait，底层绘制 | 未开始 |
+| 6 | 异步任务 | `cx.spawn` / `Task`，后台任务完成后更新 UI | 已完成 |
+| 7 | 自定义 Element | 实现 `Element` trait，底层绘制 | 已完成 |
 
 ### 各阶段要点
 
