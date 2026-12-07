@@ -2,12 +2,88 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    App, Application, Bounds, Context, Entity, FocusHandle, Focusable, FontWeight, IntoElement,
-    KeyBinding, ParentElement, Render, RenderOnce, Styled, Task, Window, WindowBounds,
-    WindowOptions, actions, div, px, rgb, size,
+    App, Application, Bounds, Context, Element, ElementId, Entity, FocusHandle, Focusable,
+    FontWeight, GlobalElementId, InspectorElementId, IntoElement, KeyBinding, LayoutId,
+    ParentElement, Pixels, Render, RenderOnce, Style, Styled, Task, Window, WindowBounds,
+    WindowOptions, actions, div, fill, px, relative, rgb, size, solid_background,
 };
 
 actions!(counter, [Increment, Decrement]);
+
+struct CountBar {
+    count: i32,
+}
+
+impl IntoElement for CountBar {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for CountBar {
+    type RequestLayoutState = ();
+    type PrepaintState = Pixels;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let style = Style {
+            size: size(relative(1.0).into(), px(12.0).into()),
+            ..Default::default()
+        };
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _layout: &mut Self::RequestLayoutState,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> Self::PrepaintState {
+        // 计数可以超出显示范围，填充宽度要留在底条内。
+        const FULL_COUNT: i32 = 20;
+        let fraction = self.count.clamp(0, FULL_COUNT) as f32 / FULL_COUNT as f32;
+        bounds.size.width * fraction
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _layout: &mut Self::RequestLayoutState,
+        filled_width: &mut Self::PrepaintState,
+        window: &mut Window,
+        _cx: &mut App,
+    ) {
+        window.paint_quad(fill(bounds, solid_background(rgb(0x475569))));
+
+        if *filled_width > Pixels::ZERO {
+            let filled_bounds = Bounds {
+                origin: bounds.origin,
+                size: size(*filled_width, bounds.size.height),
+            };
+            window.paint_quad(fill(filled_bounds, solid_background(rgb(0x60a5fa))));
+        }
+    }
+}
 
 struct Counter {
     count: i32,
@@ -96,7 +172,8 @@ impl Render for Counter {
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(0xf8fafc))
                             .text_center()
-                            .child(format!("{}", self.count)),
+                            .child(format!("{}", self.count))
+                            .child(CountBar { count: self.count }),
                     )
                     .child(
                         div()
