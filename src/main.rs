@@ -2,16 +2,25 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    App, Application, Bounds, Context, Element, ElementId, Entity, FocusHandle, Focusable,
-    FontWeight, GlobalElementId, InspectorElementId, IntoElement, KeyBinding, LayoutId,
-    ParentElement, Pixels, Render, RenderOnce, Style, Styled, Task, Window, WindowBounds,
-    WindowOptions, actions, div, fill, px, relative, rgb, size, solid_background,
+    App, Application, Bounds, Context, DispatchPhase, Element, ElementId, Entity, FocusHandle,
+    Focusable, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
+    IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Render,
+    RenderOnce, Style, Styled, Task, WeakEntity, Window, WindowBounds, WindowOptions, actions, div,
+    fill, px, relative, rgb, size, solid_background,
 };
 
 actions!(counter, [Increment, Decrement]);
 
+const COUNT_BAR_MAX: i32 = 20;
+
 struct CountBar {
     count: i32,
+    counter: WeakEntity<Counter>,
+}
+
+struct CountBarPrepaintState {
+    filled_width: Pixels,
+    hitbox: Hitbox,
 }
 
 impl IntoElement for CountBar {
@@ -24,7 +33,7 @@ impl IntoElement for CountBar {
 
 impl Element for CountBar {
     type RequestLayoutState = ();
-    type PrepaintState = Pixels;
+    type PrepaintState = CountBarPrepaintState;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -54,13 +63,15 @@ impl Element for CountBar {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) -> Self::PrepaintState {
-        // 计数可以超出显示范围，填充宽度要留在底条内。
-        const FULL_COUNT: i32 = 20;
-        let fraction = self.count.clamp(0, FULL_COUNT) as f32 / FULL_COUNT as f32;
-        bounds.size.width * fraction
+        let fraction = self.count.clamp(0, COUNT_BAR_MAX) as f32 / COUNT_BAR_MAX as f32;
+
+        CountBarPrepaintState {
+            filled_width: bounds.size.width * fraction,
+            hitbox: window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        }
     }
 
     fn paint(
@@ -69,19 +80,41 @@ impl Element for CountBar {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _layout: &mut Self::RequestLayoutState,
-        filled_width: &mut Self::PrepaintState,
+        state: &mut Self::PrepaintState,
         window: &mut Window,
         _cx: &mut App,
     ) {
         window.paint_quad(fill(bounds, solid_background(rgb(0x475569))));
 
-        if *filled_width > Pixels::ZERO {
+        if state.filled_width > Pixels::ZERO {
             let filled_bounds = Bounds {
                 origin: bounds.origin,
-                size: size(*filled_width, bounds.size.height),
+                size: size(state.filled_width, bounds.size.height),
             };
             window.paint_quad(fill(filled_bounds, solid_background(rgb(0x60a5fa))));
         }
+        let hitbox = state.hitbox.clone();
+        let counter = self.counter.clone();
+
+        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+            let width = hitbox.bounds.size.width;
+            if phase != DispatchPhase::Bubble
+                || event.button != MouseButton::Left
+                || !hitbox.is_hovered(window)
+                || width <= Pixels::ZERO
+            {
+                return;
+            }
+
+            let offset = event.position.x - hitbox.bounds.origin.x;
+            let fraction = (offset / width).clamp(0.0, 1.0);
+            let count = (fraction * COUNT_BAR_MAX as f32).round() as i32;
+
+            let _ = counter.update(cx, |counter, cx| {
+                counter.count = count;
+                cx.notify();
+            });
+        });
     }
 }
 
@@ -173,7 +206,10 @@ impl Render for Counter {
                             .text_color(rgb(0xf8fafc))
                             .text_center()
                             .child(format!("{}", self.count))
-                            .child(CountBar { count: self.count }),
+                            .child(CountBar {
+                                count: self.count,
+                                counter: cx.weak_entity(),
+                            }),
                     )
                     .child(
                         div()
